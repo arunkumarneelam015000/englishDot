@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Fluency Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .loader {
+            border-top-color: #3498db;
+            -webkit-animation: spin 1s linear infinite;
+            animation: spin 1s linear infinite;
+        }
+        @-webkit-keyframes spin {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #micButton.recording {
+            animation: pulse 1.5s infinite;
+            background-color: #dc2626; /* red-600 */
+        }
+        #micButton.recording:hover {
+            background-color: #b91c1c; /* red-700 */
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+        /* Custom scrollbar for session list */
+        #sessionList::-webkit-scrollbar, #historySection::-webkit-scrollbar { width: 6px; }
+        #sessionList::-webkit-scrollbar-track, #historySection::-webkit-scrollbar-track { background: #f1f5f9; } /* gray-100 */
+        #sessionList::-webkit-scrollbar-thumb, #historySection::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; } /* gray-400 */
+        #sessionList::-webkit-scrollbar-thumb:hover, #historySection::-webkit-scrollbar-thumb:hover { background: #64748b; } /* gray-500 */
+        .dark #sessionList::-webkit-scrollbar-track, .dark #historySection::-webkit-scrollbar-track { background: #1f2937; } /* dark:gray-800 */
+        .dark #sessionList::-webkit-scrollbar-thumb, .dark #historySection::-webkit-scrollbar-thumb { background: #4b5563; } /* dark:gray-600 */
+        .dark #sessionList::-webkit-scrollbar-thumb:hover, .dark #historySection::-webkit-scrollbar-thumb:hover { background: #6b7280; } /* dark:gray-500 */
+        
+        .session-item:hover .delete-btn {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-screen overflow-hidden">
+    <div class="relative h-full">
+        <!-- Overlay for mobile menu -->
+        <div id="menuOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-30 hidden"></div>
+
+        <!-- Sidebar for Sessions -->
+        <aside id="sessionSidebar" class="fixed top-0 left-0 h-full w-4/5 max-w-xs bg-white dark:bg-gray-800 flex flex-col border-r border-gray-200 dark:border-gray-700 z-40 transform -translate-x-full transition-transform duration-300 ease-in-out">
+            <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                <h2 class="text-xl font-bold text-gray-800 dark:text-white">Sessions</h2>
+                <button id="closeMenuBtn" class="text-gray-500 hover:text-gray-800 dark:hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div id="sessionList" class="flex-grow overflow-y-auto">
+                <!-- Session items will be dynamically inserted here -->
+            </div>
+            <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+                <button id="newSessionBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800">
+                    + New Session
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-grow p-4 sm:p-6 md:p-8 flex flex-col h-full overflow-hidden">
+             <div class="w-full max-w-3xl mx-auto flex flex-col h-full">
+                <!-- Header Section -->
+                <div class="mb-6 flex-shrink-0">
+                    <div class="flex items-center justify-between mb-4">
+                         <button id="sessionBtn" class="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-semibold py-2 px-4 rounded-lg shadow-md transition-transform transform hover:scale-105">
+                            Sessions
+                        </button>
+                    </div>
+                    <div class="text-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-blue-500 mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white">English Fluency Assistant</h1>
+                        <p id="mainInstruction" class="text-gray-500 dark:text-gray-400 mt-2">Press record, speak your sentence, and say "dot" at the end.</p>
+                    </div>
+                </div>
+                
+                <!-- Live Display & Action Button -->
+                <div class="mb-4 flex-shrink-0">
+                    <label class="text-sm font-medium text-gray-600 dark:text-gray-400">What I'm Hearing Now:</label>
+                    <div id="userInput" class="w-full p-4 mt-1 min-h-[80px] bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg transition duration-200 text-gray-500 italic"></div>
+                    <div class="flex justify-center my-4">
+                        <button id="micButton" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-4 px-6 rounded-full shadow-lg transition-transform transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800 flex items-center justify-center">
+                            <svg id="micIcon" xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" /></svg>
+                            <span id="micLabel" class="ml-3 text-lg">Record</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- History Section -->
+                <div id="historySection" class="flex-grow overflow-y-auto">
+                     <h2 class="text-xl font-semibold mb-3 text-gray-700 dark:text-gray-200">History</h2>
+                     <div id="historyContainer" class="space-y-4"></div>
+                </div>
+                
+                <!-- Error & Loader -->
+                <div class="flex-shrink-0 mt-4">
+                    <div id="errorBox" class="hidden p-4 bg-red-100 dark:bg-red-900 border border-red-300 dark:border-red-700 rounded-lg text-red-700 dark:text-red-200"><p id="errorMessage"></p></div>
+                    <div id="loader" class="hidden mx-auto h-8 w-8 animate-spin rounded-full border-4 border-solid border-blue-500 border-t-transparent"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // DOM element references
+        const userInputDiv = document.getElementById('userInput');
+        const micButton = document.getElementById('micButton');
+        const micLabel = document.getElementById('micLabel');
+        const historyContainer = document.getElementById('historyContainer');
+        const historySection = document.getElementById('historySection');
+        const loader = document.getElementById('loader');
+        const errorBox = document.getElementById('errorBox');
+        const errorMessage = document.getElementById('errorMessage');
+        const sessionListDiv = document.getElementById('sessionList');
+        const newSessionBtn = document.getElementById('newSessionBtn');
+        const mainInstruction = document.getElementById('mainInstruction');
+        const sessionSidebar = document.getElementById('sessionSidebar');
+        const sessionBtn = document.getElementById('sessionBtn');
+        const closeMenuBtn = document.getElementById('closeMenuBtn');
+        const menuOverlay = document.getElementById('menuOverlay');
+
+        // App state
+        let sessions = [];
+        let currentSessionId = null;
+        let isRecording = false;
+        let currentTranscript = '';
+        const TRIGGER_WORD = 'dot';
+
+        // --- Sequential Processing Queue ---
+        let isProcessing = false;
+        const processingQueue = [];
+
+        async function processQueue() {
+            if (isProcessing || processingQueue.length === 0) return;
+
+            isProcessing = true;
+            const textToProcess = processingQueue.shift();
+            await handleCorrection(textToProcess);
+            isProcessing = false;
+
+            // Process the next item in the queue immediately
+            processQueue();
+        }
+
+        // --- Speech Recognition Setup ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const transcriptPart = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        currentTranscript += transcriptPart + ' ';
+                    } else {
+                        interimTranscript += transcriptPart;
+                    }
+                }
+                
+                const fullDisplayTranscript = currentTranscript + interimTranscript;
+                userInputDiv.textContent = fullDisplayTranscript;
+                userInputDiv.classList.remove('italic', 'text-gray-500');
+
+                // Split by the trigger word (case-insensitive) and add to queue
+                const parts = currentTranscript.split(new RegExp(`\\b${TRIGGER_WORD}\\b`, 'i'));
+                
+                if (parts.length > 1) {
+                    const remainingTranscript = parts.pop();
+                    for (const part of parts) {
+                        const textToCorrect = part.trim();
+                        if (textToCorrect) {
+                            processingQueue.push(textToCorrect);
+                        }
+                    }
+                    currentTranscript = remainingTranscript;
+                    processQueue();
+                }
+            };
+
+            recognition.onend = () => {
+                stopRecordingState();
+            };
+            
+            recognition.onerror = (event) => {
+                console.error("Speech recognition error:", event.error);
+                if (event.error === 'no-speech') return;
+                let errorMsg = `Speech recognition error: ${event.error}.`;
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    errorMsg = "Microphone access was denied. Please allow microphone access in your browser settings.";
+                }
+                showError(errorMsg);
+                stopRecordingState();
+            };
+        } else {
+            micButton.style.display = 'none';
+            mainInstruction.textContent = "Speech recognition is not supported by your browser."
+        }
+
+        // --- Event Listeners ---
+        if (micButton) micButton.addEventListener('click', toggleRecording);
+        newSessionBtn.addEventListener('click', createNewSession);
+        sessionBtn.addEventListener('click', openMenu);
+        closeMenuBtn.addEventListener('click', closeMenu);
+        menuOverlay.addEventListener('click', closeMenu);
+
+        // --- Menu Logic ---
+        function openMenu() {
+            sessionSidebar.classList.remove('-translate-x-full');
+            menuOverlay.classList.remove('hidden');
+        }
+
+        function closeMenu() {
+            sessionSidebar.classList.add('-translate-x-full');
+            menuOverlay.classList.add('hidden');
+        }
+
+        // --- Session Management ---
+        function loadSessions() {
+            const storedSessions = localStorage.getItem('speechSessions');
+            if (storedSessions) {
+                sessions = JSON.parse(storedSessions);
+                if (sessions.length > 0) {
+                    currentSessionId = sessions[0].id;
+                }
+            }
+        }
+
+        function saveSessions() {
+            localStorage.setItem('speechSessions', JSON.stringify(sessions));
+        }
+
+        function createNewSession() {
+            const newId = Date.now();
+            const sessionName = new Date().toLocaleString();
+            const newSession = { id: newId, name: sessionName, history: [] };
+            sessions.unshift(newSession);
+            currentSessionId = newId;
+            saveSessions();
+            render();
+            closeMenu();
+        }
+
+        function switchSession(sessionId) {
+            currentSessionId = sessionId;
+            render();
+            closeMenu();
+        }
+        
+        function deleteSession(sessionIdToDelete, event) {
+            event.stopPropagation(); // Prevent session selection when clicking delete
+            sessions = sessions.filter(session => session.id !== sessionIdToDelete);
+            
+            if (currentSessionId === sessionIdToDelete) {
+                currentSessionId = sessions.length > 0 ? sessions[0].id : null;
+            }
+            
+            saveSessions();
+            
+            if (sessions.length === 0) {
+                createNewSession();
+            } else {
+                render();
+            }
+        }
+
+        // --- Rendering ---
+        function render() {
+            renderSessionList();
+            renderCurrentSessionHistory();
+        }
+
+        function renderSessionList() {
+            sessionListDiv.innerHTML = '';
+            if (sessions.length === 0) {
+                sessionListDiv.innerHTML = '<p class="p-4 text-sm text-gray-500 dark:text-gray-400">No sessions yet.</p>';
+                return;
+            }
+            sessions.forEach(session => {
+                const sessionEl = document.createElement('div');
+                sessionEl.className = `session-item p-4 cursor-pointer border-b border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 flex justify-between items-center`;
+                if (session.id === currentSessionId) {
+                    sessionEl.classList.add('bg-blue-100', 'dark:bg-blue-900');
+                }
+                
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = session.name;
+                nameSpan.className = 'flex-grow';
+                sessionEl.appendChild(nameSpan);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-btn opacity-0 transition-opacity text-red-500 hover:text-red-700 ml-2';
+                deleteBtn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>`;
+                deleteBtn.onclick = (event) => deleteSession(session.id, event);
+                sessionEl.appendChild(deleteBtn);
+
+                sessionEl.addEventListener('click', () => switchSession(session.id));
+                sessionListDiv.appendChild(sessionEl);
+            });
+        }
+        
+        function renderCurrentSessionHistory() {
+            historyContainer.innerHTML = '';
+            const currentSession = sessions.find(s => s.id === currentSessionId);
+            if (!currentSession || currentSession.history.length === 0) {
+                historySection.classList.add('hidden');
+                return;
+            }
+
+            historySection.classList.remove('hidden');
+            currentSession.history.forEach(entry => {
+                const historyEntry = document.createElement('div');
+                historyEntry.className = 'p-4 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg';
+                
+                let suggestionsHTML = '';
+                if (entry.suggestions && entry.suggestions.length > 0) {
+                    suggestionsHTML = entry.suggestions.map((s, i) => 
+                        `<p class="mt-2 text-blue-700 dark:text-blue-300"><strong class="text-blue-800 dark:text-blue-200">Suggestion ${i + 1}:</strong> ${s}</p>`
+                    ).join('');
+                }
+
+                historyEntry.innerHTML = `
+                    <p class="text-gray-500 dark:text-gray-400"><strong class="text-gray-700 dark:text-gray-300">You said:</strong> ${entry.original}</p>
+                    <p class="mt-2 text-green-700 dark:text-green-300"><strong class="text-green-800 dark:text-green-200">Correction:</strong> ${entry.correction}</p>
+                    ${suggestionsHTML}
+                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-2 text-right">Correction took: ${entry.duration}s</p>
+                `;
+                historyContainer.prepend(historyEntry);
+            });
+        }
+
+        // --- Core Logic ---
+        function toggleRecording() {
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                currentTranscript = '';
+                isRecording = true;
+                micButton.classList.add('recording');
+                micLabel.textContent = 'Stop';
+                userInputDiv.textContent = 'Listening...';
+                userInputDiv.classList.add('italic', 'text-gray-500');
+                hideError();
+                recognition.start();
+            }
+        }
+        
+        function stopRecordingState() {
+            isRecording = false;
+            micButton.classList.remove('recording');
+            micLabel.textContent = 'Record';
+        }
+
+        async function handleCorrection(textToCorrect) {
+            if (!textToCorrect) return;
+
+            const startTime = Date.now();
+            hideError();
+            loader.classList.remove('hidden');
+            micButton.disabled = true;
+            micButton.classList.add('opacity-50', 'cursor-not-allowed');
+
+            try {
+                const prompt = `You are an English grammar and fluency assistant. Rewrite broken English into fluent, natural English sentences.
+- Fix grammar, word choice, sentence structure, and word order.
+- If the input is already correct, suggest a slightly more natural or native way to say it.
+- Ignore non-English input.
+- Provide one main correction and up to three alternative, simpler suggestions.
+
+Output a valid JSON object with the following structure:
+{
+  "correction": "The primary, most accurate correction.",
+  "suggestions": [
+    "A first alternative or simpler way to say it.",
+    "A second alternative phrasing.",
+    "A third, slightly different suggestion."
+  ]
+}
+
+User says: ${textToCorrect}
+Assistant:`;
+
+                const correctionData = await callGeminiApi(prompt);
+                const endTime = Date.now();
+                const duration = ((endTime - startTime) / 1000).toFixed(1);
+                
+                if (correctionData && correctionData.correction) {
+                    addEntryToCurrentSession(textToCorrect, correctionData, duration);
+                }
+
+            } catch (error) {
+                console.error("Error during API call:", error);
+                showError("Sorry, something went wrong with the correction API.");
+            } finally {
+                loader.classList.add('hidden');
+                micButton.disabled = false;
+                micButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function addEntryToCurrentSession(original, correctionData, duration) {
+            const currentSession = sessions.find(s => s.id === currentSessionId);
+            if (currentSession) {
+                const { correction, suggestions } = correctionData;
+                currentSession.history.unshift({ original, correction, suggestions, duration });
+                saveSessions();
+                renderCurrentSessionHistory();
+            }
+        }
+
+        async function callGeminiApi(prompt) {
+            const apiKey = "AIzaSyB-6ZZHRUTv7Iy2zmeIa2c3NvCWeQaF2Vs";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                }
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`API request failed with status: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            
+            if (result.candidates?.[0]?.content?.parts?.[0]?.text) {
+                try {
+                    // The response text is a JSON string, so we need to parse it
+                    return JSON.parse(result.candidates[0].content.parts[0].text);
+                } catch (e) {
+                    console.error("Failed to parse JSON response:", e);
+                    throw new Error("Invalid JSON response from API.");
+                }
+            } else {
+                throw new Error("Invalid API response structure");
+            }
+        }
+        
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorBox.classList.remove('hidden');
+        }
+
+        function hideError() {
+            errorBox.classList.add('hidden');
+        }
+
+        // --- Initialization ---
+        function init() {
+            loadSessions();
+            if (sessions.length === 0) {
+                createNewSession();
+            } else {
+                render();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
